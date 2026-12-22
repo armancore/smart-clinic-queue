@@ -8,7 +8,6 @@ coverage/
 *.log
 .DS_Store
 
-# AI tool files
 CLAUDE.md
 AGENTS.md
 GEMINI.md
@@ -17,3 +16,6 @@ GEMINI.md
 .cursorrules
 .github/copilot-instructions.md
 .aider*
+
+# Local tests, not shared yet
+backend/tests/
