@@ -1,6 +1,6 @@
 # Backend
 
-Node.js + Express API, linted with ESLint.
+Node.js + Express API, tested with Jest and Supertest, linted with ESLint.
 
 ## Setup
 
@@ -31,8 +31,9 @@ Check http://localhost:3000/api/health returns `{"status":"ok"}`.
 - `npm run dev` - start with auto-restart on file changes
 - `npm start` - start without auto-restart
 - `npm run migrate` - create or update the tables; run it after every `git pull`
+- `npm test` - run Jest tests (PostgreSQL must be running and migrated)
 - `npm run lint` - run ESLint
 
-`src/app.js` builds the Express app; `src/server.js` starts it; `src/db.js` is the shared database pool.
+`src/app.js` builds the Express app (tests import it); `src/server.js` starts it; `src/db.js` is the shared database pool.
 
 Tables are defined in `migrations/`. To change them, add a new numbered `.sql` file; never edit one that is already on `main`.
