@@ -39,3 +39,5 @@
 1. **No real clinic.** Mitigation: lecturer-approved persona; keep asking small clinics.
 2. **New technology for the team** (live queue, payment sandbox, Figma). Mitigation: small working examples of Socket.IO and the Khalti sandbox in Sprint 0; Figma learning in weeks 1-4; every pull request peer-reviewed.
 3. **Scope too large for 3 sprints.** Mitigation: must-have features first; if time runs short, SMS is dropped and analytics and the audit log stay basic.
+
+**Approved:** Mr. Saroj Dhital, 20 December 2026
