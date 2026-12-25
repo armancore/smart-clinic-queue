@@ -16,3 +16,6 @@ GEMINI.md
 .cursorrules
 .github/copilot-instructions.md
 .aider*
+
+# Local tests, not shared
+backend/tests/

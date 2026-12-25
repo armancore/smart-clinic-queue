@@ -1,21 +1,33 @@
 const express = require('express');
+const auth = require('./auth');
 
 const app = express();
 
+// Read JSON from the request body
 app.use(express.json());
 
+// Routes
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+app.use('/api/auth', auth.router);
+
+// If no route matched
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
-// Express 5 forwards rejected async handlers here; never send stack traces to clients.
+// All errors come here. Express needs all 4 parameters to know this is the error handler.
 app.use((err, req, res, _next) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal server error' });
+
+  if (err.status) {
+    res.status(err.status).json({ error: err.message });
+  } else {
+    // Do not show the real error to the user
+    res.status(500).json({ error: 'Internal server error' });
+  }
 });
 
 module.exports = app;
