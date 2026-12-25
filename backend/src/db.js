@@ -6,10 +6,12 @@ if (!process.env.DATABASE_URL) {
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 5000, // stop trying after 5 seconds
 });
 
-// Without this listener, a dropped idle connection would crash the server.
-pool.on('error', (err) => console.error('Database connection lost:', err.message));
+// Without this, the server would crash if the database connection is lost
+pool.on('error', (err) => {
+  console.error('Database connection lost:', err.message);
+});
 
 module.exports = pool;
