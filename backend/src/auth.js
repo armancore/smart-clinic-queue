@@ -16,7 +16,8 @@ const cookieOptions = {
 
 // ---------- Passwords ----------
 
-async function hashPassword(password, salt) {
+// A new password gets a new random salt
+async function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = await scrypt(password, salt, 64, { N: 16384, r: 8, p: 5 });
   return salt + ':' + hash.toString('hex');
 }
@@ -106,26 +107,35 @@ function isPhone(value) {
   return isText(value) && /^9[78]\d{8}$/.test(value);
 }
 
+// Used for patients and doctors. Returns an error message, or null if everything is fine
+function checkUserDetails({ name, phone, email, password }) {
+  if (!isText(name) || name.trim() === '' || name.length > 100) {
+    return 'Name is required (up to 100 characters)';
+  }
+  if (!isPhone(phone)) {
+    return 'Phone must be a 10-digit mobile number starting with 97 or 98';
+  }
+  if (!isEmail(email)) {
+    return 'Email is not valid';
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return 'Password must be at least 8 characters';
+  }
+  return null;
+}
+
 // ---------- Routes ----------
 
 router.post('/signup', async (req, res) => {
-  const { name, phone, email, password } = req.body || {};
+  const body = req.body || {};
 
-  if (!isText(name) || name.trim() === '' || name.length > 100) {
-    return res.status(400).json({ error: 'Name is required (up to 100 characters)' });
-  }
-  if (!isPhone(phone)) {
-    return res.status(400).json({ error: 'Phone must be a 10-digit mobile number starting with 97 or 98' });
-  }
-  if (!isEmail(email)) {
-    return res.status(400).json({ error: 'Email is not valid' });
-  }
-  if (typeof password !== 'string' || password.length < 8) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  const error = checkUserDetails(body);
+  if (error) {
+    return res.status(400).json({ error });
   }
 
-  const salt = crypto.randomBytes(16).toString('hex');
-  const passwordHash = await hashPassword(password, salt);
+  const { name, phone, email, password } = body;
+  const passwordHash = await hashPassword(password);
 
   try {
     // The role is always patient, even if the request sends another role
@@ -185,4 +195,4 @@ router.get('/me', requireLogin, (req, res) => {
   res.json(req.user);
 });
 
-module.exports = { router, requireLogin, requireRole };
+module.exports = { router, requireLogin, requireRole, isText, checkUserDetails, hashPassword };
