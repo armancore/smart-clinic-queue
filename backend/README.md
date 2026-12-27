@@ -80,3 +80,14 @@ To add a doctor, send:
 `fee_npr` is a number, not text. The doctor can then log in with that email and password.
 
 To create the first admin, sign up normally, then run `npm run make-admin` with that email.
+
+## Time slots
+
+| Endpoint | Who | Returns |
+|---|---|---|
+| `GET /api/doctors/:id/slots?date=2026-12-28` | anyone | the free slots: `id`, `start_time`, `end_time` |
+| `POST /api/doctors/:id/slots` | admin only | how many slots were made, like `{"created":32}` |
+
+`:id` is the doctor's `id` from `GET /api/doctors`. To create slots, send `{"date":"2026-12-28","minutes":15}`. The doctor's working hours on that date are split into slots of that length (5 to 120 minutes).
+
+All times are Nepal time. Booked slots and slots that already started are not in the list.
