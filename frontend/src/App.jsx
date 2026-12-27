@@ -3,6 +3,7 @@ import AddDoctor from './pages/AddDoctor.jsx'
 import CreateSlots from './pages/CreateSlots.jsx'
 import Doctors from './pages/Doctors.jsx'
 import Login from './pages/Login.jsx'
+import MyAppointments from './pages/MyAppointments.jsx'
 import Signup from './pages/Signup.jsx'
 import TimeSlots from './pages/TimeSlots.jsx'
 
@@ -89,8 +90,11 @@ function App() {
           )}
 
           {page === 'add-doctor' && <AddDoctor goToDoctors={goToDoctors} />}
+          {page === 'my-appointments' && <MyAppointments goToDoctors={goToDoctors} />}
           {page === 'create-slots' && <CreateSlots doctor={doctor} goToDoctors={goToDoctors} />}
-          {page === 'time-slots' && <TimeSlots doctor={doctor} goToDoctors={goToDoctors} />}
+          {page === 'time-slots' && (
+            <TimeSlots doctor={doctor} canBook={user.role === 'patient'} goToDoctors={goToDoctors} />
+          )}
 
           {page === 'doctors' && (
             <>
@@ -102,6 +106,15 @@ function App() {
                   onClick={() => setPage('add-doctor')}
                 >
                   Add doctor
+                </button>
+              )}
+              {user.role === 'patient' && (
+                <button
+                  type="button"
+                  className="mb-4 cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800"
+                  onClick={() => setPage('my-appointments')}
+                >
+                  My appointments
                 </button>
               )}
               <Doctors
