@@ -91,3 +91,15 @@ To create the first admin, sign up normally, then run `npm run make-admin` with 
 `:id` is the doctor's `id` from `GET /api/doctors`. To create slots, send `{"date":"2026-12-28","minutes":15}`. The doctor's working hours on that date are split into slots of that length (5 to 120 minutes).
 
 All times are Nepal time. Booked slots and slots that already started are not in the list.
+
+## Appointments
+
+Only a logged-in patient can use these.
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `POST /api/appointments` | `slot_id` | the new appointment's `id` and `token` |
+| `GET /api/appointments` | none | my appointments: `id`, `doctor_name`, `speciality`, `date`, `start_time`, `end_time`, `token`, `status`, `can_cancel` |
+| `POST /api/appointments/:id/cancel` | none | nothing (204) |
+
+`slot_id` is the `id` from the free slots list, sent as text like `"15"`. Tokens start at 1 for each doctor each day, in booking order. A booking can be cancelled until the slot starts, and then the slot is free again.
