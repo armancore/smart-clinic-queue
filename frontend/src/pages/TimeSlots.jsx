@@ -5,11 +5,14 @@ function getToday() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kathmandu' })
 }
 
-function TimeSlots({ doctor, goToDoctors }) {
+function TimeSlots({ doctor, canBook, goToDoctors }) {
   const [date, setDate] = useState(getToday())
   const [slots, setSlots] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [booking, setBooking] = useState(false)
+  const [bookingMessage, setBookingMessage] = useState('')
+  const [bookingError, setBookingError] = useState('')
 
   // Get the free slots again every time the date changes
   useEffect(() => {
@@ -51,7 +54,44 @@ function TimeSlots({ doctor, goToDoctors }) {
     if (event.target.value) {
       setDate(event.target.value)
       setLoading(true)
+      setBookingMessage('')
+      setBookingError('')
     }
+  }
+
+  async function handleBook(slot) {
+    const time = `${slot.start_time} - ${slot.end_time}`
+    const sure = window.confirm(`Book ${time} on ${date} with ${doctor.name}?`)
+    if (!sure) {
+      return
+    }
+
+    setBookingMessage('')
+    setBookingError('')
+    setBooking(true)
+
+    try {
+      const res = await fetch('/api/appointments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slot_id: slot.id }),
+      })
+      const data = await res.json()
+
+      if (res.ok) {
+        setBookingMessage(`Booked ${time} on ${date}. Your token number is ${data.token}.`)
+      } else {
+        setBookingError(data.error)
+      }
+
+      // 404 and 409 mean the slot is gone, so remove it from the list too
+      if (res.ok || res.status === 404 || res.status === 409) {
+        setSlots(slots.filter((item) => item.id !== slot.id))
+      }
+    } catch {
+      setBookingError('Cannot reach the server. Please try again.')
+    }
+    setBooking(false)
   }
 
   return (
@@ -77,7 +117,20 @@ function TimeSlots({ doctor, goToDoctors }) {
         min={getToday()}
         value={date}
         onChange={handleDateChange}
+        disabled={booking}
       />
+
+      {bookingMessage && (
+        <p role="status" className="mb-4 rounded-lg bg-green-100 px-3 py-2 text-green-800">
+          {bookingMessage}
+        </p>
+      )}
+
+      {bookingError && (
+        <p role="alert" className="mb-4 rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">
+          {bookingError}
+        </p>
+      )}
 
       <h3 className="mb-3 text-lg font-semibold text-gray-900">Free times</h3>
 
@@ -98,6 +151,17 @@ function TimeSlots({ doctor, goToDoctors }) {
           {slots.map((slot) => (
             <li key={slot.id} className="rounded-lg bg-white px-3 py-2 text-center text-gray-900 shadow">
               {slot.start_time} - {slot.end_time}
+              {canBook && (
+                <button
+                  type="button"
+                  className="mt-2 w-full cursor-pointer rounded-lg bg-teal-700 px-3 py-1 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60"
+                  aria-label={`Book ${slot.start_time} - ${slot.end_time}`}
+                  onClick={() => handleBook(slot)}
+                  disabled={booking}
+                >
+                  Book
+                </button>
+              )}
             </li>
           ))}
         </ul>
