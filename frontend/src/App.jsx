@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import AddDoctor from './pages/AddDoctor.jsx'
+import CreateSlots from './pages/CreateSlots.jsx'
 import Doctors from './pages/Doctors.jsx'
 import Login from './pages/Login.jsx'
 import Signup from './pages/Signup.jsx'
+import TimeSlots from './pages/TimeSlots.jsx'
 
 function App() {
   const [user, setUser] = useState(null)
   const [page, setPage] = useState('login')
+  const [doctor, setDoctor] = useState(null) // the doctor the user clicked
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
 
@@ -16,7 +19,7 @@ function App() {
       try {
         const res = await fetch('/api/auth/me')
         if (res.ok) {
-          setUser(await res.json())
+          handleLogin(await res.json())
         }
       } catch {
         console.log('Could not check login')
@@ -26,6 +29,20 @@ function App() {
 
     checkLogin()
   }, [])
+
+  function handleLogin(newUser) {
+    setUser(newUser)
+    setPage('doctors')
+  }
+
+  function goToDoctors() {
+    setPage('doctors')
+  }
+
+  function openDoctorPage(newPage, chosenDoctor) {
+    setDoctor(chosenDoctor)
+    setPage(newPage)
+  }
 
   async function handleLogout() {
     setError('')
@@ -71,11 +88,13 @@ function App() {
             </p>
           )}
 
-          {page === 'add-doctor' ? (
-            <AddDoctor goToDoctors={() => setPage('doctors')} />
-          ) : (
+          {page === 'add-doctor' && <AddDoctor goToDoctors={goToDoctors} />}
+          {page === 'create-slots' && <CreateSlots doctor={doctor} goToDoctors={goToDoctors} />}
+          {page === 'time-slots' && <TimeSlots doctor={doctor} goToDoctors={goToDoctors} />}
+
+          {page === 'doctors' && (
             <>
-              {/* The backend also checks that only an admin can add a doctor */}
+              {/* The backend also checks that only an admin can add doctors and slots */}
               {user.role === 'admin' && (
                 <button
                   type="button"
@@ -85,7 +104,11 @@ function App() {
                   Add doctor
                 </button>
               )}
-              <Doctors />
+              <Doctors
+                isAdmin={user.role === 'admin'}
+                onSeeTimes={(chosenDoctor) => openDoctorPage('time-slots', chosenDoctor)}
+                onCreateSlots={(chosenDoctor) => openDoctorPage('create-slots', chosenDoctor)}
+              />
             </>
           )}
         </main>
@@ -94,10 +117,10 @@ function App() {
   }
 
   if (page === 'signup') {
-    return <Signup onSignup={setUser} goToLogin={() => setPage('login')} />
+    return <Signup onSignup={handleLogin} goToLogin={() => setPage('login')} />
   }
 
-  return <Login onLogin={setUser} goToSignup={() => setPage('signup')} />
+  return <Login onLogin={handleLogin} goToSignup={() => setPage('signup')} />
 }
 
 export default App
