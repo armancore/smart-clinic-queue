@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import AddDoctor from './pages/AddDoctor.jsx'
+import AddReceptionist from './pages/AddReceptionist.jsx'
 import CreateSlots from './pages/CreateSlots.jsx'
+import Desk from './pages/Desk.jsx'
 import Doctors from './pages/Doctors.jsx'
 import Login from './pages/Login.jsx'
 import MyAppointments from './pages/MyAppointments.jsx'
@@ -90,6 +92,8 @@ function App() {
           )}
 
           {page === 'add-doctor' && <AddDoctor goToDoctors={goToDoctors} />}
+          {page === 'add-receptionist' && <AddReceptionist goToDoctors={goToDoctors} />}
+          {page === 'desk' && <Desk doctor={doctor} goToDoctors={goToDoctors} />}
           {page === 'my-appointments' && <MyAppointments goToDoctors={goToDoctors} />}
           {page === 'create-slots' && <CreateSlots doctor={doctor} goToDoctors={goToDoctors} />}
           {page === 'time-slots' && (
@@ -98,15 +102,24 @@ function App() {
 
           {page === 'doctors' && (
             <>
-              {/* The backend also checks that only an admin can add doctors and slots */}
+              {/* The backend also checks the role, so hiding a button is not the only protection */}
               {user.role === 'admin' && (
-                <button
-                  type="button"
-                  className="mb-4 cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800"
-                  onClick={() => setPage('add-doctor')}
-                >
-                  Add doctor
-                </button>
+                <div className="mb-4 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800"
+                    onClick={() => setPage('add-doctor')}
+                  >
+                    Add doctor
+                  </button>
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800"
+                    onClick={() => setPage('add-receptionist')}
+                  >
+                    Add receptionist
+                  </button>
+                </div>
               )}
               {user.role === 'patient' && (
                 <button
@@ -119,8 +132,10 @@ function App() {
               )}
               <Doctors
                 isAdmin={user.role === 'admin'}
+                isStaff={user.role === 'admin' || user.role === 'receptionist'}
                 onSeeTimes={(chosenDoctor) => openDoctorPage('time-slots', chosenDoctor)}
                 onCreateSlots={(chosenDoctor) => openDoctorPage('create-slots', chosenDoctor)}
+                onOpenDesk={(chosenDoctor) => openDoctorPage('desk', chosenDoctor)}
               />
             </>
           )}
