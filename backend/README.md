@@ -103,3 +103,17 @@ Only a logged-in patient can use these.
 | `POST /api/appointments/:id/cancel` | none | nothing (204) |
 
 `slot_id` is the `id` from the free slots list, sent as text like `"15"`. Tokens start at 1 for each doctor each day, in booking order. A booking can be cancelled until the slot starts, and then the slot is free again.
+
+## Receptionist desk
+
+`POST /api/receptionists` (admin only) adds a receptionist. Send `name`, `phone`, `email` and `password`. It returns the new `id`.
+
+A receptionist or admin can use these:
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/desk/doctors/:id` | today's patients of that doctor: `id`, `token`, `patient_name`, `phone`, `start_time`, `end_time`, `status` |
+| `POST /api/desk/appointments/:id/check-in` | nothing (204) |
+| `POST /api/desk/doctors/:id/call-next` | the called patient: `id`, `token`, `patient_name` |
+
+The status goes from `booked` to `checked_in` to `called`. Call next takes the checked-in patient with the lowest token. Cancelled bookings are not in the list.

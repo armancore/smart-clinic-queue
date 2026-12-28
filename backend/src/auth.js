@@ -107,7 +107,12 @@ function isPhone(value) {
   return isText(value) && /^9[78]\d{8}$/.test(value);
 }
 
-// Used for patients and doctors. Returns an error message, or null if everything is fine
+// Ids come as text, like "15". PostgreSQL gives an error for other text
+function isId(value) {
+  return typeof value === 'string' && /^\d{1,18}$/.test(value);
+}
+
+// Used for patients, doctors and receptionists. Returns an error message, or null if everything is fine
 function checkUserDetails({ name, phone, email, password }) {
   if (!isText(name) || name.trim() === '' || name.length > 100) {
     return 'Name is required (up to 100 characters)';
@@ -195,4 +200,12 @@ router.get('/me', requireLogin, (req, res) => {
   res.json(req.user);
 });
 
-module.exports = { router, requireLogin, requireRole, isText, checkUserDetails, hashPassword };
+module.exports = {
+  router,
+  requireLogin,
+  requireRole,
+  isText,
+  isId,
+  checkUserDetails,
+  hashPassword,
+};

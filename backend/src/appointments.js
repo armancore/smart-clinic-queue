@@ -1,16 +1,11 @@
 const express = require('express');
 const db = require('./db');
-const { requireRole } = require('./auth');
+const { requireRole, isId } = require('./auth');
 
 const router = express.Router();
 
 // Only patients can use these routes
 router.use(requireRole('patient'));
-
-// Ids come as text, like "15". PostgreSQL gives an error for other text
-function isId(value) {
-  return typeof value === 'string' && /^\d{1,18}$/.test(value);
-}
 
 // The token is the last token of that doctor on that day + 1.
 // Cancelled bookings are counted too, so a token is never used twice

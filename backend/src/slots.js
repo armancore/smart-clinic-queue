@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('./db');
-const { requireRole } = require('./auth');
+const { requireRole, isId } = require('./auth');
 
 const router = express.Router();
 
@@ -25,8 +25,7 @@ function getToday() {
 async function findDoctor(req, res, next) {
   const { id } = req.params;
 
-  // Check for a normal number first, because PostgreSQL gives an error for other text
-  if (/^\d{1,18}$/.test(id)) {
+  if (isId(id)) {
     const result = await db.query('SELECT 1 FROM doctors WHERE user_id = $1', [id]);
     if (result.rows.length > 0) {
       return next();
@@ -108,4 +107,4 @@ router.post('/:id/slots', requireRole('admin'), findDoctor, async (req, res) => 
   }
 });
 
-module.exports = router;
+module.exports = { router, findDoctor };
