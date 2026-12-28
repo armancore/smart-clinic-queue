@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-function Doctors({ isAdmin, onSeeTimes, onCreateSlots }) {
+function Doctors({ isAdmin, isStaff, onSeeTimes, onCreateSlots, onOpenDesk }) {
   const [doctors, setDoctors] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -56,6 +56,15 @@ function Doctors({ isAdmin, onSeeTimes, onCreateSlots }) {
               >
                 See free times
               </button>
+              {isStaff && (
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-lg border border-teal-700 px-4 py-2 font-semibold text-teal-700 hover:bg-teal-50"
+                  onClick={() => onOpenDesk(doctor)}
+                >
+                  Open desk
+                </button>
+              )}
               {isAdmin && (
                 <button
                   type="button"
