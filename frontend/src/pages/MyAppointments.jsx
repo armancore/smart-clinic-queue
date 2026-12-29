@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
 
-function MyAppointments({ goToDoctors }) {
+// Today's date in Nepal. The sv-SE format gives 2026-12-28
+function getToday() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kathmandu' })
+}
+
+function MyAppointments({ goToDoctors, onOpenQueue }) {
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -96,6 +101,17 @@ function MyAppointments({ goToDoctors }) {
             </p>
             {/* Status comes like no_show, so show it as no show */}
             <p className="text-gray-600">Status: {appointment.status.replace('_', ' ')}</p>
+
+            {/* The queue only moves on the day of the appointment */}
+            {appointment.date === getToday() && appointment.status !== 'cancelled' && (
+              <button
+                type="button"
+                className="mt-4 mr-3 cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800"
+                onClick={() => onOpenQueue(appointment)}
+              >
+                Live queue
+              </button>
+            )}
 
             {appointment.can_cancel && (
               <button

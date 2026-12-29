@@ -4,6 +4,7 @@ import AddReceptionist from './pages/AddReceptionist.jsx'
 import CreateSlots from './pages/CreateSlots.jsx'
 import Desk from './pages/Desk.jsx'
 import Doctors from './pages/Doctors.jsx'
+import LiveQueue from './pages/LiveQueue.jsx'
 import Login from './pages/Login.jsx'
 import MyAppointments from './pages/MyAppointments.jsx'
 import Signup from './pages/Signup.jsx'
@@ -13,6 +14,7 @@ function App() {
   const [user, setUser] = useState(null)
   const [page, setPage] = useState('login')
   const [doctor, setDoctor] = useState(null) // the doctor the user clicked
+  const [appointment, setAppointment] = useState(null) // the appointment for the live queue
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
 
@@ -45,6 +47,11 @@ function App() {
   function openDoctorPage(newPage, chosenDoctor) {
     setDoctor(chosenDoctor)
     setPage(newPage)
+  }
+
+  function openQueue(chosenAppointment) {
+    setAppointment(chosenAppointment)
+    setPage('live-queue')
   }
 
   async function handleLogout() {
@@ -94,7 +101,15 @@ function App() {
           {page === 'add-doctor' && <AddDoctor goToDoctors={goToDoctors} />}
           {page === 'add-receptionist' && <AddReceptionist goToDoctors={goToDoctors} />}
           {page === 'desk' && <Desk doctor={doctor} goToDoctors={goToDoctors} />}
-          {page === 'my-appointments' && <MyAppointments goToDoctors={goToDoctors} />}
+          {page === 'my-appointments' && (
+            <MyAppointments goToDoctors={goToDoctors} onOpenQueue={openQueue} />
+          )}
+          {page === 'live-queue' && (
+            <LiveQueue
+              appointment={appointment}
+              goToAppointments={() => setPage('my-appointments')}
+            />
+          )}
           {page === 'create-slots' && <CreateSlots doctor={doctor} goToDoctors={goToDoctors} />}
           {page === 'time-slots' && (
             <TimeSlots doctor={doctor} canBook={user.role === 'patient'} goToDoctors={goToDoctors} />
