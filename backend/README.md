@@ -34,7 +34,7 @@ Check http://localhost:3000/api/health returns `{"status":"ok"}`.
 - `npm run make-admin someone@example.com` - make a signed-up patient an admin
 - `npm run lint` - run ESLint
 
-`src/app.js` builds the Express app; `src/server.js` starts it; `src/db.js` is the shared database pool.
+`src/app.js` builds the Express app; `src/server.js` starts it; `src/live.js` sends the live queue events; `src/db.js` is the shared database pool.
 
 Tables are defined in `migrations/`. To change them, add a new numbered `.sql` file; never edit one that is already on `main`.
 
@@ -103,6 +103,50 @@ Only a logged-in patient can use these.
 | `POST /api/appointments/:id/cancel` | none | nothing (204) |
 
 `slot_id` is the `id` from the free slots list, sent as text like `"15"`. Tokens start at 1 for each doctor each day, in booking order. A booking can be cancelled until the slot starts, and then the slot is free again.
+
+## Live queue
+
+| Endpoint | Who | Returns |
+|---|---|---|
+| `GET /api/appointments/:id/queue` | the patient who owns the appointment | `doctor_id`, `token`, `status`, `called_token`, `ahead` |
+
+- `called_token` - the token called last for that doctor on that day, or `null` if nobody was called yet
+- `ahead` - how many checked-in patients have a lower token. It is 0 once the patient is called
+- It works for any date, but it is only useful on the day of the appointment
+
+Any other id gives 404 `Appointment not found`.
+
+After a booking, cancel, check-in or call next, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
+
+```js
+import { io } from 'socket.io-client'
+
+const socket = io({ path: '/api/socket.io' })
+
+socket.on('connect', loadQueue) // also runs after the internet comes back
+socket.on('queue_changed', (event) => {
+  if (event.doctor_id === queue.doctor_id) {
+    loadQueue()
+  }
+})
+
+// When the page closes
+socket.disconnect()
+```
+
+The login cookie is sent by itself. Without a login, the `connect_error` event says `Please log in`. Pages from another website are refused.
+
+The frontend needs `npm install socket.io-client`, and `ws: true` in `frontend/vite.config.js`:
+
+```js
+proxy: {
+  '/api': { target: 'http://localhost:3000', ws: true },
+},
+```
+
+Do not add `changeOrigin: true`, because the server checks that the page and the API have the same address.
+
+The code is in `src/live.js`. `src/server.js` connects it to the HTTP server.
 
 ## Receptionist desk
 

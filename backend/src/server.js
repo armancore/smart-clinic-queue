@@ -1,5 +1,6 @@
 const app = require('./app');
 const db = require('./db');
+const { io } = require('./live');
 
 const port = process.env.PORT || 3000;
 
@@ -12,9 +13,12 @@ async function start() {
     process.exit(1);
   }
 
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`API listening on http://localhost:${port}`);
   });
+
+  // Socket.IO uses the same port as the API
+  io.attach(server);
 }
 
 start();

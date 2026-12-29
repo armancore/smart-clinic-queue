@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('./db');
 const { requireRole, isId } = require('./auth');
+const { queueChanged } = require('./live');
 const { findDoctor } = require('./slots');
 
 const router = express.Router();
@@ -37,20 +38,22 @@ router.get('/doctors/:id', findDoctor, async (req, res) => {
 // The patient has arrived at the clinic
 router.post('/appointments/:id/check-in', async (req, res) => {
   const { id } = req.params;
-  let checkedIn = 0;
+  let checkedIn;
 
   if (isId(id)) {
     const result = await db.query(
       `UPDATE appointments SET status = 'checked_in', checked_in_at = now()
-       WHERE id = $1 AND status = 'booked' AND queue_date = ${TODAY}`,
+       WHERE id = $1 AND status = 'booked' AND queue_date = ${TODAY}
+       RETURNING doctor_id`,
       [id],
     );
-    checkedIn = result.rowCount;
+    checkedIn = result.rows[0];
   }
 
-  if (checkedIn === 0) {
+  if (!checkedIn) {
     return res.status(409).json({ error: 'This patient cannot be checked in' });
   }
+  queueChanged(checkedIn.doctor_id);
   res.status(204).end();
 });
 
@@ -58,7 +61,7 @@ router.post('/appointments/:id/check-in', async (req, res) => {
 router.post('/doctors/:id/call-next', findDoctor, async (req, res) => {
   // SKIP LOCKED: if two receptionists click together, they get different patients
   const result = await db.query(
-    `UPDATE appointments SET status = 'called'
+    `UPDATE appointments SET status = 'called', called_at = now()
      FROM users
      WHERE users.id = appointments.patient_id
        AND appointments.id = (
@@ -75,6 +78,7 @@ router.post('/doctors/:id/call-next', findDoctor, async (req, res) => {
   if (result.rows.length === 0) {
     return res.status(409).json({ error: 'No checked-in patients are waiting' });
   }
+  queueChanged(req.params.id);
   res.json(result.rows[0]);
 });
 
