@@ -63,7 +63,8 @@ async function createSession(res, userId) {
 
 // ---------- Middleware ----------
 
-async function requireLogin(req, res, next) {
+// Finds the logged-in user from the session cookie, or undefined
+async function findUser(req) {
   const result = await db.query(
     `SELECT users.id, users.role, users.name, users.phone, users.email
      FROM users
@@ -71,12 +72,17 @@ async function requireLogin(req, res, next) {
      WHERE sessions.token_hash = $1 AND sessions.expires_at > now()`,
     [hashToken(getToken(req))],
   );
+  return result.rows[0];
+}
 
-  if (result.rows.length === 0) {
+async function requireLogin(req, res, next) {
+  const user = await findUser(req);
+
+  if (!user) {
     return res.status(401).json({ error: 'Please log in' });
   }
 
-  req.user = result.rows[0];
+  req.user = user;
   next();
 }
 
@@ -202,6 +208,7 @@ router.get('/me', requireLogin, (req, res) => {
 
 module.exports = {
   router,
+  findUser,
   requireLogin,
   requireRole,
   isText,

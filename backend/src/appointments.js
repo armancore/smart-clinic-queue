@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('./db');
 const { requireRole, isId } = require('./auth');
+const { queueChanged } = require('./live');
 
 const router = express.Router();
 
@@ -21,7 +22,7 @@ function saveBooking(patientId, slotId) {
        FROM slots
        WHERE id = $2 AND starts_at > now()
      ) AS slot
-     RETURNING id, token`,
+     RETURNING id, token, doctor_id`,
     [patientId, slotId],
   );
 }
@@ -51,6 +52,44 @@ router.get('/', async (req, res) => {
   res.json(result.rows);
 });
 
+// The live queue for one of my appointments
+router.get('/:id/queue', async (req, res) => {
+  const { id } = req.params;
+  let queue;
+
+  if (isId(id)) {
+    // called_token: the last token called for this doctor on that day
+    // ahead: patients who checked in and have a lower token than me
+    const result = await db.query(
+      `SELECT mine.doctor_id,
+              mine.token,
+              mine.status,
+              (SELECT token FROM appointments
+               WHERE doctor_id = mine.doctor_id
+                 AND queue_date = mine.queue_date
+                 AND called_at IS NOT NULL
+               ORDER BY called_at DESC
+               LIMIT 1) AS called_token,
+              (SELECT count(*)::integer FROM appointments
+               WHERE doctor_id = mine.doctor_id
+                 AND queue_date = mine.queue_date
+                 AND status = 'checked_in'
+                 AND token < mine.token
+                 AND mine.status IN ('booked', 'checked_in')) AS ahead
+       FROM appointments AS mine
+       WHERE mine.id = $1 AND mine.patient_id = $2`,
+      [id, req.user.id],
+    );
+    queue = result.rows[0];
+  }
+
+  // Same answer for a bad id and for another patient's appointment
+  if (!queue) {
+    return res.status(404).json({ error: 'Appointment not found' });
+  }
+  res.json(queue);
+});
+
 // Book a slot
 router.post('/', async (req, res) => {
   const { slot_id } = req.body || {};
@@ -66,7 +105,10 @@ router.post('/', async (req, res) => {
       if (result.rows.length === 0) {
         return res.status(404).json({ error: 'This time is not available' });
       }
-      return res.status(201).json(result.rows[0]);
+
+      const { id, token, doctor_id } = result.rows[0];
+      queueChanged(doctor_id);
+      return res.status(201).json({ id, token });
     } catch (err) {
       if (err.constraint === 'appointments_slot_key') {
         return res.status(409).json({ error: 'This time is already booked' });
@@ -82,7 +124,7 @@ router.post('/', async (req, res) => {
 // Cancel my booking. The slot becomes free again
 router.post('/:id/cancel', async (req, res) => {
   const { id } = req.params;
-  let cancelled = 0;
+  let cancelled;
 
   if (isId(id)) {
     const result = await db.query(
@@ -92,15 +134,17 @@ router.post('/:id/cancel', async (req, res) => {
          AND appointments.id = $1
          AND appointments.patient_id = $2
          AND appointments.status = 'booked'
-         AND slots.starts_at > now()`,
+         AND slots.starts_at > now()
+       RETURNING appointments.doctor_id`,
       [id, req.user.id],
     );
-    cancelled = result.rowCount;
+    cancelled = result.rows[0];
   }
 
-  if (cancelled === 0) {
+  if (!cancelled) {
     return res.status(409).json({ error: 'This appointment cannot be cancelled' });
   }
+  queueChanged(cancelled.doctor_id);
   res.status(204).end();
 });
 
