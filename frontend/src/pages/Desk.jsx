@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { io } from 'socket.io-client'
 
 const mainButton =
   'cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60'
@@ -10,6 +11,7 @@ function Desk({ doctor, goToDoctors }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [reloadCount, setReloadCount] = useState(0)
+  const [offline, setOffline] = useState(false)
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -53,6 +55,30 @@ function Desk({ doctor, goToDoctors }) {
   function reload() {
     setReloadCount((count) => count + 1)
   }
+
+  // The server tells us when a queue changes, then we load the list again
+  useEffect(() => {
+    const socket = io({ path: '/api/socket.io' })
+
+    socket.on('queue_changed', (event) => {
+      if (event.doctor_id === doctor.id) {
+        reload()
+      }
+    })
+
+    // Also runs when the internet comes back, so we do not miss a change
+    socket.on('connect', () => {
+      setOffline(false)
+      reload()
+    })
+    socket.on('disconnect', () => setOffline(true))
+    socket.on('connect_error', () => setOffline(true))
+
+    // Close the connection when the receptionist leaves this page
+    return () => {
+      socket.disconnect()
+    }
+  }, [doctor.id])
 
   async function handleCheckIn(patient) {
     setMessage('')
@@ -125,6 +151,12 @@ function Desk({ doctor, goToDoctors }) {
       {error && (
         <p role="alert" className="mb-4 rounded-lg bg-red-100 px-3 py-2 text-sm text-red-800">
           {error}
+        </p>
+      )}
+
+      {offline && (
+        <p role="alert" className="mb-4 rounded-lg bg-yellow-100 px-3 py-2 text-sm text-yellow-900">
+          Live updates stopped. Click Refresh list to see changes.
         </p>
       )}
 
