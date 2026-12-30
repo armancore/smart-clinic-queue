@@ -118,13 +118,26 @@ function isId(value) {
   return typeof value === 'string' && /^\d{1,18}$/.test(value);
 }
 
-// Used for patients, doctors and receptionists. Returns an error message, or null if everything is fine
-function checkUserDetails({ name, phone, email, password }) {
+// These checks return an error message, or null if everything is fine
+
+// Walk-in patients have only a name and phone
+function checkNameAndPhone({ name, phone }) {
   if (!isText(name) || name.trim() === '' || name.length > 100) {
     return 'Name is required (up to 100 characters)';
   }
   if (!isPhone(phone)) {
     return 'Phone must be a 10-digit mobile number starting with 97 or 98';
+  }
+  return null;
+}
+
+// Used for patients, doctors and receptionists
+function checkUserDetails(body) {
+  const { email, password } = body;
+
+  const error = checkNameAndPhone(body);
+  if (error) {
+    return error;
   }
   if (!isEmail(email)) {
     return 'Email is not valid';
@@ -213,6 +226,7 @@ module.exports = {
   requireRole,
   isText,
   isId,
+  checkNameAndPhone,
   checkUserDetails,
   hashPassword,
 };

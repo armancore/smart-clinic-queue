@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('./db');
-const { requireRole, isId } = require('./auth');
+const { requireRole, isId, checkNameAndPhone } = require('./auth');
 const { queueChanged } = require('./live');
 const { findDoctor } = require('./slots');
 
@@ -11,6 +11,28 @@ router.use(requireRole('receptionist', 'admin'));
 
 // Today's date in Nepal, used inside the queries
 const TODAY = "(now() AT TIME ZONE 'Asia/Kathmandu')::date";
+
+// Saves the patient and the appointment in one query, so we never save only half.
+// The token is the last token of that doctor today + 1
+function saveWalkIn(doctorId, name, phone) {
+  return db.query(
+    `WITH new_patient AS (
+       INSERT INTO users (role, name, phone) VALUES ('patient', $2, $3)
+       RETURNING id
+     )
+     INSERT INTO appointments (patient_id, doctor_id, queue_date, token, status, checked_in_at)
+     SELECT id, $1, ${TODAY},
+            (SELECT coalesce(max(token), 0) + 1
+             FROM appointments
+             WHERE doctor_id = $1 AND queue_date = ${TODAY}),
+            'checked_in', now()
+     FROM new_patient
+     RETURNING id, token`,
+    [doctorId, name, phone],
+  );
+}
+
+// ---------- Routes ----------
 
 // Today's patients of one doctor, in token order
 router.get('/doctors/:id', findDoctor, async (req, res) => {
@@ -33,6 +55,29 @@ router.get('/doctors/:id', findDoctor, async (req, res) => {
     [req.params.id],
   );
   res.json(result.rows);
+});
+
+// Add a patient who came without a booking. They are already here, so they are checked in
+router.post('/doctors/:id/walk-ins', findDoctor, async (req, res) => {
+  const body = req.body || {};
+
+  const error = checkNameAndPhone(body);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  while (true) {
+    try {
+      const result = await saveWalkIn(req.params.id, body.name.trim(), body.phone);
+      queueChanged(req.params.id);
+      return res.status(201).json(result.rows[0]);
+    } catch (err) {
+      // Another patient got the same token at the same moment, so try again with the next one
+      if (err.constraint !== 'appointments_token_key') {
+        throw err;
+      }
+    }
+  }
 });
 
 // The patient has arrived at the clinic

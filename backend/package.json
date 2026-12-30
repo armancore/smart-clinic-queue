@@ -7,7 +7,8 @@
     "start": "node --env-file-if-exists=.env src/server.js",
     "lint": "eslint .",
     "migrate": "node --env-file-if-exists=.env src/migrate.js",
-    "make-admin": "node --env-file-if-exists=.env src/make-admin.js"
+    "make-admin": "node --env-file-if-exists=.env src/make-admin.js",
+    "seed": "node --env-file-if-exists=.env src/seed.js"
   },
   "type": "commonjs",
   "private": true,
