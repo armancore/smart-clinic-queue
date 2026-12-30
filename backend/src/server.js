@@ -1,5 +1,6 @@
 const app = require('./app');
 const db = require('./db');
+const { startJobs } = require('./jobs');
 const { io } = require('./live');
 
 const port = process.env.PORT || 3000;
@@ -19,6 +20,9 @@ async function start() {
 
   // Socket.IO uses the same port as the API
   io.attach(server);
+
+  // If the jobs cannot start, the rest of the app still works
+  startJobs().catch((err) => console.error('Could not start background jobs:', err));
 }
 
 start();
