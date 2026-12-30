@@ -86,38 +86,16 @@ function Desk({ doctor, goToDoctors }) {
     }
   }, [doctor.id])
 
-  async function handleCheckIn(patient) {
+  // action is 'check-in', 'did-not-come' or 'undo-no-show'
+  async function changePatient(patient, action, result) {
     setMessage('')
     setError('')
     setWorking(true)
 
     try {
-      const res = await fetch(`/api/desk/appointments/${patient.id}/check-in`, { method: 'POST' })
+      const res = await fetch(`/api/desk/appointments/${patient.id}/${action}`, { method: 'POST' })
       if (res.ok) {
-        setMessage(`Token ${patient.token}, ${patient.patient_name} is checked in.`)
-      } else {
-        const data = await res.json()
-        setError(data.error)
-      }
-    } catch {
-      setError('Cannot reach the server. Please try again.')
-    }
-    setWorking(false)
-    reload()
-  }
-
-  // The patient came late, so they go back to the queue
-  async function handleUndo(patient) {
-    setMessage('')
-    setError('')
-    setWorking(true)
-
-    try {
-      const res = await fetch(`/api/desk/appointments/${patient.id}/undo-no-show`, {
-        method: 'POST',
-      })
-      if (res.ok) {
-        setMessage(`Token ${patient.token}, ${patient.patient_name} is back in the queue.`)
+        setMessage(`Token ${patient.token}, ${patient.patient_name} ${result}.`)
       } else {
         const data = await res.json()
         setError(data.error)
@@ -291,17 +269,27 @@ function Desk({ doctor, goToDoctors }) {
               <button
                 type="button"
                 className={lightButton}
-                onClick={() => handleCheckIn(patient)}
+                onClick={() => changePatient(patient, 'check-in', 'is checked in')}
                 disabled={working}
               >
                 Check in
+              </button>
+            )}
+            {patient.status === 'called' && (
+              <button
+                type="button"
+                className={lightButton}
+                onClick={() => changePatient(patient, 'did-not-come', 'is marked as a no-show')}
+                disabled={working}
+              >
+                Did not come
               </button>
             )}
             {patient.status === 'no_show' && (
               <button
                 type="button"
                 className={lightButton}
-                onClick={() => handleUndo(patient)}
+                onClick={() => changePatient(patient, 'undo-no-show', 'is back in the queue')}
                 disabled={working}
               >
                 Undo no-show
