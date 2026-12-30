@@ -5,6 +5,11 @@ const mainButton =
   'cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60'
 const lightButton =
   'cursor-pointer rounded-lg border border-teal-700 px-4 py-2 font-semibold text-teal-700 hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60'
+const labelStyle = 'mb-1 block text-sm font-medium text-gray-700'
+const inputStyle =
+  'w-full rounded-lg border border-gray-500 px-3 py-2 text-gray-900 focus:outline-2 focus:outline-teal-600'
+
+const emptyForm = { name: '', phone: '' }
 
 function Desk({ doctor, goToDoctors }) {
   const [patients, setPatients] = useState([])
@@ -15,6 +20,7 @@ function Desk({ doctor, goToDoctors }) {
   const [working, setWorking] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [form, setForm] = useState(emptyForm) // the walk-in patient
 
   // Get today's patients. Changing reloadCount runs this again
   useEffect(() => {
@@ -120,6 +126,38 @@ function Desk({ doctor, goToDoctors }) {
     reload()
   }
 
+  // Both inputs have a name, so one function can update them
+  function handleChange(event) {
+    setForm({ ...form, [event.target.name]: event.target.value })
+  }
+
+  // Add a patient who came without a booking
+  async function handleAddWalkIn(event) {
+    event.preventDefault() // stop the page from reloading
+    setMessage('')
+    setError('')
+    setWorking(true)
+
+    try {
+      const res = await fetch(`/api/desk/doctors/${doctor.id}/walk-ins`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setMessage(`${form.name} was added with token ${data.token}.`)
+        setForm(emptyForm)
+      } else {
+        setError(data.error)
+      }
+    } catch {
+      setError('Cannot reach the server. Please try again.')
+    }
+    setWorking(false)
+    reload()
+  }
+
   return (
     <section>
       <button
@@ -141,6 +179,42 @@ function Desk({ doctor, goToDoctors }) {
           Refresh list
         </button>
       </div>
+
+      <form className="mb-4 rounded-xl bg-white p-4 shadow" onSubmit={handleAddWalkIn}>
+        <h3 className="mb-3 font-semibold text-gray-900">Add a walk-in patient</h3>
+        <div className="mb-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelStyle} htmlFor="name">Full name</label>
+            <input
+              className={inputStyle}
+              id="name"
+              name="name"
+              type="text"
+              autoComplete="off"
+              maxLength={100}
+              value={form.name}
+              onChange={handleChange}
+              required
+            />
+          </div>
+          <div>
+            <label className={labelStyle} htmlFor="phone">Mobile number (10 digits)</label>
+            <input
+              className={inputStyle}
+              id="phone"
+              name="phone"
+              type="tel"
+              autoComplete="off"
+              value={form.phone}
+              onChange={handleChange}
+              required
+            />
+          </div>
+        </div>
+        <button type="submit" className={lightButton} disabled={working}>
+          Add walk-in
+        </button>
+      </form>
 
       {message && (
         <p role="status" className="mb-4 rounded-lg bg-green-100 px-3 py-2 break-words text-green-800">
