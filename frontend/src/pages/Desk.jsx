@@ -106,6 +106,29 @@ function Desk({ doctor, goToDoctors }) {
     reload()
   }
 
+  // The patient came late, so they go back to the queue
+  async function handleUndo(patient) {
+    setMessage('')
+    setError('')
+    setWorking(true)
+
+    try {
+      const res = await fetch(`/api/desk/appointments/${patient.id}/undo-no-show`, {
+        method: 'POST',
+      })
+      if (res.ok) {
+        setMessage(`Token ${patient.token}, ${patient.patient_name} is back in the queue.`)
+      } else {
+        const data = await res.json()
+        setError(data.error)
+      }
+    } catch {
+      setError('Cannot reach the server. Please try again.')
+    }
+    setWorking(false)
+    reload()
+  }
+
   async function handleCallNext() {
     setMessage('')
     setError('')
@@ -272,6 +295,16 @@ function Desk({ doctor, goToDoctors }) {
                 disabled={working}
               >
                 Check in
+              </button>
+            )}
+            {patient.status === 'no_show' && (
+              <button
+                type="button"
+                className={lightButton}
+                onClick={() => handleUndo(patient)}
+                disabled={working}
+              >
+                Undo no-show
               </button>
             )}
           </li>
