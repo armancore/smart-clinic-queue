@@ -3,6 +3,7 @@ import AddDoctor from './pages/AddDoctor.jsx'
 import AddReceptionist from './pages/AddReceptionist.jsx'
 import CreateSlots from './pages/CreateSlots.jsx'
 import Desk from './pages/Desk.jsx'
+import DoctorDay from './pages/DoctorDay.jsx'
 import Doctors from './pages/Doctors.jsx'
 import LiveQueue from './pages/LiveQueue.jsx'
 import Login from './pages/Login.jsx'
@@ -101,6 +102,7 @@ function App() {
           {page === 'add-doctor' && <AddDoctor goToDoctors={goToDoctors} />}
           {page === 'add-receptionist' && <AddReceptionist goToDoctors={goToDoctors} />}
           {page === 'desk' && <Desk doctor={doctor} goToDoctors={goToDoctors} />}
+          {page === 'my-patients' && <DoctorDay doctor={user} goToDoctors={goToDoctors} />}
           {page === 'my-appointments' && (
             <MyAppointments goToDoctors={goToDoctors} onOpenQueue={openQueue} />
           )}
@@ -143,6 +145,15 @@ function App() {
                   onClick={() => setPage('my-appointments')}
                 >
                   My appointments
+                </button>
+              )}
+              {user.role === 'doctor' && (
+                <button
+                  type="button"
+                  className="mb-4 cursor-pointer rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800"
+                  onClick={() => setPage('my-patients')}
+                >
+                  My patients today
                 </button>
               )}
               <Doctors
