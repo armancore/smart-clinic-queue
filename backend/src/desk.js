@@ -125,25 +125,65 @@ router.post('/appointments/:id/undo-no-show', async (req, res) => {
   res.status(204).end();
 });
 
-// Call the checked-in patient with the lowest token
+// The patient was called but is not here, so the next one can be called
+router.post('/appointments/:id/did-not-come', async (req, res) => {
+  const { id } = req.params;
+  let missed;
+
+  if (isId(id)) {
+    const result = await db.query(
+      `UPDATE appointments SET status = 'no_show'
+       WHERE id = $1 AND status = 'called' AND queue_date = ${TODAY}
+       RETURNING doctor_id`,
+      [id],
+    );
+    missed = result.rows[0];
+  }
+
+  if (!missed) {
+    return res.status(409).json({ error: 'This patient is not waiting for the doctor' });
+  }
+  queueChanged(missed.doctor_id);
+  res.status(204).end();
+});
+
+// Call the checked-in patient with the lowest token.
+// Only one patient can be called at a time, until the doctor starts with them
 router.post('/doctors/:id/call-next', findDoctor, async (req, res) => {
-  // SKIP LOCKED: if two receptionists click together, they get different patients
+  // If two receptionists click together, both find the same patient.
+  // The second one sees that the status already changed, so nobody is called twice
   const result = await db.query(
     `UPDATE appointments SET status = 'called', called_at = now()
      FROM users
      WHERE users.id = appointments.patient_id
+       AND appointments.status = 'checked_in'
        AND appointments.id = (
          SELECT id FROM appointments
          WHERE doctor_id = $1 AND queue_date = ${TODAY} AND status = 'checked_in'
          ORDER BY token
          LIMIT 1
-         FOR UPDATE SKIP LOCKED
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM appointments
+         WHERE doctor_id = $1 AND queue_date = ${TODAY} AND status = 'called'
        )
      RETURNING appointments.id, appointments.token, users.name AS patient_name`,
     [req.params.id],
   );
 
   if (result.rows.length === 0) {
+    // Find out why nobody was called
+    const called = await db.query(
+      `SELECT token FROM appointments
+       WHERE doctor_id = $1 AND queue_date = ${TODAY} AND status = 'called'
+       ORDER BY token
+       LIMIT 1`,
+      [req.params.id],
+    );
+    if (called.rows.length > 0) {
+      const { token } = called.rows[0];
+      return res.status(409).json({ error: `The doctor has not started with token ${token} yet` });
+    }
     return res.status(409).json({ error: 'No checked-in patients are waiting' });
   }
   queueChanged(req.params.id);

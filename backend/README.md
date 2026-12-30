@@ -117,7 +117,7 @@ Only a logged-in patient can use these.
 
 Any other id gives 404 `Appointment not found`.
 
-After a booking, cancel, walk-in, check-in, no-show, undo, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
+After a booking, cancel, walk-in, check-in, no-show, undo, did not come, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
 
 ```js
 import { io } from 'socket.io-client'
@@ -161,9 +161,10 @@ A receptionist or admin can use these:
 | `POST /api/desk/doctors/:id/walk-ins` | the new appointment's `id` and `token` |
 | `POST /api/desk/appointments/:id/check-in` | nothing (204) |
 | `POST /api/desk/appointments/:id/undo-no-show` | nothing (204) |
+| `POST /api/desk/appointments/:id/did-not-come` | nothing (204) |
 | `POST /api/desk/doctors/:id/call-next` | the called patient: `id`, `token`, `patient_name` |
 
-The status goes from `booked` to `checked_in` to `called`. Call next takes the checked-in patient with the lowest token. Cancelled bookings are not in the list.
+The status goes from `booked` to `checked_in` to `called`. Call next takes the checked-in patient with the lowest token. It gives 409 until the doctor starts with the patient who was called before. If that patient is not there, did not come changes `called` to `no_show`, so the next one can be called. Cancelled bookings are not in the list.
 
 A walk-in is a patient without a booking. Send `name` and `phone`. The patient gets the next token, is already checked in, and has no login. Their `start_time` and `end_time` are `null`.
 
