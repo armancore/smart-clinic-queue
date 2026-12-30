@@ -15,7 +15,10 @@ function getMessage(queue) {
   if (queue.status === 'called') {
     return 'It is your turn. Please go to the doctor.'
   }
-  // Status comes like no_show, so show it as no show
+  if (queue.status === 'no_show') {
+    return 'You missed your time. If you are at the clinic, please talk to the desk.'
+  }
+  // Status comes like in_consultation, so show it as in consultation
   return `Status: ${queue.status.replace('_', ' ')}`
 }
 
@@ -84,6 +87,11 @@ function LiveQueue({ appointment, goToAppointments }) {
     }
   }, [])
 
+  // Yellow if the patient missed their time, green for everything else
+  const messageColor =
+    queue && queue.status === 'no_show'
+      ? 'bg-yellow-100 text-yellow-900'
+      : 'bg-green-100 text-green-800'
   const isWaiting = queue && (queue.status === 'booked' || queue.status === 'checked_in')
 
   return (
@@ -130,7 +138,7 @@ function LiveQueue({ appointment, goToAppointments }) {
           {/* role="status" makes screen readers say the new message */}
           <p
             role="status"
-            className="mb-4 rounded-lg bg-green-100 px-3 py-2 font-semibold text-green-800"
+            className={`mb-4 rounded-lg px-3 py-2 font-semibold ${messageColor}`}
           >
             {getMessage(queue)}
           </p>
