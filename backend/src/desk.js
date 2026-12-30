@@ -102,6 +102,29 @@ router.post('/appointments/:id/check-in', async (req, res) => {
   res.status(204).end();
 });
 
+// The patient came late. They are here now, so they go back to the queue as checked in.
+// If we made them booked again, the no-show job would mark them again
+router.post('/appointments/:id/undo-no-show', async (req, res) => {
+  const { id } = req.params;
+  let undone;
+
+  if (isId(id)) {
+    const result = await db.query(
+      `UPDATE appointments SET status = 'checked_in', checked_in_at = now()
+       WHERE id = $1 AND status = 'no_show' AND queue_date = ${TODAY}
+       RETURNING doctor_id`,
+      [id],
+    );
+    undone = result.rows[0];
+  }
+
+  if (!undone) {
+    return res.status(409).json({ error: 'This no-show cannot be undone' });
+  }
+  queueChanged(undone.doctor_id);
+  res.status(204).end();
+});
+
 // Call the checked-in patient with the lowest token
 router.post('/doctors/:id/call-next', findDoctor, async (req, res) => {
   // SKIP LOCKED: if two receptionists click together, they get different patients

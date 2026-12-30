@@ -4,7 +4,7 @@ Node.js + Express API, linted with ESLint.
 
 ## Setup
 
-Requires Node.js LTS (22 or newer) and PostgreSQL 18.
+Requires Node.js LTS (22.12 or newer) and PostgreSQL 18.
 
 Create the database once. In PowerShell, using the `postgres` password chosen when PostgreSQL was installed:
 
@@ -35,7 +35,7 @@ Check http://localhost:3000/api/health returns `{"status":"ok"}`.
 - `npm run seed` - add demo accounts, today's time slots and a queue for testing. It only adds data; run it each day for a new queue. The accounts and password are in `src/seed.js`
 - `npm run lint` - run ESLint
 
-`src/app.js` builds the Express app; `src/server.js` starts it; `src/live.js` sends the live queue events; `src/db.js` is the shared database pool.
+`src/app.js` builds the Express app; `src/server.js` starts it; `src/live.js` sends the live queue events; `src/jobs.js` runs the background jobs; `src/db.js` is the shared database pool.
 
 Tables are defined in `migrations/`. To change them, add a new numbered `.sql` file; never edit one that is already on `main`.
 
@@ -117,7 +117,7 @@ Only a logged-in patient can use these.
 
 Any other id gives 404 `Appointment not found`.
 
-After a booking, cancel, walk-in, check-in, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
+After a booking, cancel, walk-in, check-in, no-show, undo, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
 
 ```js
 import { io } from 'socket.io-client'
@@ -160,11 +160,20 @@ A receptionist or admin can use these:
 | `GET /api/desk/doctors/:id` | today's patients of that doctor: `id`, `token`, `patient_name`, `phone`, `start_time`, `end_time`, `status` |
 | `POST /api/desk/doctors/:id/walk-ins` | the new appointment's `id` and `token` |
 | `POST /api/desk/appointments/:id/check-in` | nothing (204) |
+| `POST /api/desk/appointments/:id/undo-no-show` | nothing (204) |
 | `POST /api/desk/doctors/:id/call-next` | the called patient: `id`, `token`, `patient_name` |
 
 The status goes from `booked` to `checked_in` to `called`. Call next takes the checked-in patient with the lowest token. Cancelled bookings are not in the list.
 
 A walk-in is a patient without a booking. Send `name` and `phone`. The patient gets the next token, is already checked in, and has no login. Their `start_time` and `end_time` are `null`.
+
+### No-shows
+
+A booked patient who has not checked in 15 minutes after the slot starts gets the status `no_show`. A background job checks this every minute while the server is running. Walk-ins have no slot, so they are never marked.
+
+If the patient comes late on the same day, undo changes the status to `checked_in` and they keep their token.
+
+The job uses pg-boss, which creates its own `pgboss` schema in the database the first time the server starts. The rule is in `src/no-shows.js` and the schedule is in `src/jobs.js`.
 
 ## Doctor's day
 
