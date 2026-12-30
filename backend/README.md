@@ -32,6 +32,7 @@ Check http://localhost:3000/api/health returns `{"status":"ok"}`.
 - `npm start` - start without auto-restart
 - `npm run migrate` - create or update the tables; run it after every `git pull`
 - `npm run make-admin someone@example.com` - make a signed-up patient an admin
+- `npm run seed` - add demo accounts, today's time slots and a queue for testing. It only adds data; run it each day for a new queue. The accounts and password are in `src/seed.js`
 - `npm run lint` - run ESLint
 
 `src/app.js` builds the Express app; `src/server.js` starts it; `src/live.js` sends the live queue events; `src/db.js` is the shared database pool.
@@ -116,7 +117,7 @@ Only a logged-in patient can use these.
 
 Any other id gives 404 `Appointment not found`.
 
-After a booking, cancel, check-in or call next, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
+After a booking, cancel, walk-in, check-in, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
 
 ```js
 import { io } from 'socket.io-client'
@@ -157,7 +158,22 @@ A receptionist or admin can use these:
 | Endpoint | Returns |
 |---|---|
 | `GET /api/desk/doctors/:id` | today's patients of that doctor: `id`, `token`, `patient_name`, `phone`, `start_time`, `end_time`, `status` |
+| `POST /api/desk/doctors/:id/walk-ins` | the new appointment's `id` and `token` |
 | `POST /api/desk/appointments/:id/check-in` | nothing (204) |
 | `POST /api/desk/doctors/:id/call-next` | the called patient: `id`, `token`, `patient_name` |
 
 The status goes from `booked` to `checked_in` to `called`. Call next takes the checked-in patient with the lowest token. Cancelled bookings are not in the list.
+
+A walk-in is a patient without a booking. Send `name` and `phone`. The patient gets the next token, is already checked in, and has no login. Their `start_time` and `end_time` are `null`.
+
+## Doctor's day
+
+Only a logged-in doctor can use these, and only for their own patients.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/doctor/patients` | today's patients: `id`, `token`, `patient_name`, `start_time`, `status` |
+| `POST /api/doctor/appointments/:id/start` | nothing (204) |
+| `POST /api/doctor/appointments/:id/finish` | nothing (204) |
+
+Start changes the status from `called` to `in_consultation`, and finish changes it to `completed`. A doctor must finish the current patient before starting the next one, or start gives 409. The start and finish times are saved.

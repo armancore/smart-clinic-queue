@@ -2,6 +2,7 @@ const express = require('express');
 const appointments = require('./appointments');
 const auth = require('./auth');
 const desk = require('./desk');
+const doctorDay = require('./doctor-day');
 const doctors = require('./doctors');
 const receptionists = require('./receptionists');
 const slots = require('./slots');
@@ -22,6 +23,7 @@ app.use('/api/doctors', slots.router);
 app.use('/api/appointments', appointments);
 app.use('/api/receptionists', receptionists);
 app.use('/api/desk', desk);
+app.use('/api/doctor', doctorDay);
 
 // If no route matched
 app.use((req, res) => {
