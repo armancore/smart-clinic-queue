@@ -2,7 +2,7 @@
   "name": "backend",
   "main": "src/server.js",
   "scripts": {
-    "test": "node --env-file-if-exists=.env node_modules/jest/bin/jest.js",
+    "test": "node --experimental-vm-modules --env-file-if-exists=.env node_modules/jest/bin/jest.js",
     "dev": "node --watch --env-file-if-exists=.env src/server.js",
     "start": "node --env-file-if-exists=.env src/server.js",
     "lint": "eslint .",
@@ -14,6 +14,7 @@
   "private": true,
   "dependencies": {
     "express": "^5.3.0",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "pg-boss": "^12.43.0",
     "socket.io": "^4.8.4"
