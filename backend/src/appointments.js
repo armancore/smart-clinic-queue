@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('./db');
 const { requireRole, isId } = require('./auth');
 const { queueChanged } = require('./live');
+const { makeSlip } = require('./slip');
 
 const router = express.Router();
 
@@ -137,6 +138,43 @@ router.get('/:id/queue', async (req, res) => {
     return res.status(404).json({ error: 'Appointment not found' });
   }
   res.json(queue);
+});
+
+// Download the PDF slip of my appointment. A cancelled appointment has no slip
+router.get('/:id/slip', async (req, res) => {
+  const { id } = req.params;
+  let appointment;
+
+  if (isId(id)) {
+    const result = await db.query(
+      `SELECT patients.name AS patient_name,
+              doctor_users.name AS doctor_name,
+              doctors.speciality,
+              to_char(appointments.queue_date, 'YYYY-MM-DD') AS date,
+              to_char(slots.starts_at AT TIME ZONE 'Asia/Kathmandu', 'HH24:MI') AS start_time,
+              to_char(slots.ends_at AT TIME ZONE 'Asia/Kathmandu', 'HH24:MI') AS end_time,
+              appointments.token
+       FROM appointments
+       JOIN slots ON slots.id = appointments.slot_id
+       JOIN doctors ON doctors.user_id = appointments.doctor_id
+       JOIN users AS doctor_users ON doctor_users.id = appointments.doctor_id
+       JOIN users AS patients ON patients.id = appointments.patient_id
+       WHERE appointments.id = $1
+         AND appointments.patient_id = $2
+         AND appointments.status <> 'cancelled'`,
+      [id, req.user.id],
+    );
+    appointment = result.rows[0];
+  }
+
+  if (!appointment) {
+    return res.status(404).json({ error: 'Appointment not found' });
+  }
+
+  const fileName = `slip-${appointment.date}-token-${appointment.token}.pdf`;
+  res.set('Content-Type', 'application/pdf');
+  res.set('Content-Disposition', `attachment; filename="${fileName}"`);
+  makeSlip(appointment).pipe(res);
 });
 
 // Book a slot

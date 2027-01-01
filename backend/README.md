@@ -101,6 +101,7 @@ Only a logged-in patient can use these.
 |---|---|---|
 | `POST /api/appointments` | `slot_id` | the new appointment's `id` and `token` |
 | `GET /api/appointments` | none | my appointments: `id`, `doctor_id`, `doctor_name`, `speciality`, `date`, `start_time`, `end_time`, `token`, `status`, `can_cancel` |
+| `GET /api/appointments/:id/slip` | none | the PDF slip with the token, patient, doctor, date and time. 404 for a cancelled appointment |
 | `POST /api/appointments/:id/reschedule` | `slot_id` | the new `token` |
 | `POST /api/appointments/:id/cancel` | none | nothing (204) |
 
