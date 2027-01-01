@@ -27,12 +27,52 @@ function saveBooking(patientId, slotId) {
   );
 }
 
+// Moves a booking to another free slot of the same doctor.
+// It gets the next token of the new day, like a new booking
+function moveBooking(patientId, appointmentId, slotId) {
+  return db.query(
+    `UPDATE appointments
+     SET slot_id = new_slot.id,
+         queue_date = new_slot.date,
+         token = (SELECT coalesce(max(token), 0) + 1
+                  FROM appointments
+                  WHERE doctor_id = new_slot.doctor_id AND queue_date = new_slot.date)
+     FROM slots AS old_slot,
+          (SELECT id, doctor_id, (starts_at AT TIME ZONE 'Asia/Kathmandu')::date AS date
+           FROM slots
+           WHERE id = $3 AND starts_at > now()) AS new_slot
+     WHERE appointments.id = $2
+       AND appointments.patient_id = $1
+       AND appointments.status = 'booked'
+       AND old_slot.id = appointments.slot_id
+       AND old_slot.starts_at > now()
+       AND new_slot.doctor_id = appointments.doctor_id
+       AND new_slot.id <> old_slot.id
+     RETURNING appointments.token, appointments.doctor_id`,
+    [patientId, appointmentId, slotId],
+  );
+}
+
+// Another patient can get the same token at the same moment, so try again with the next one
+async function retryToken(save) {
+  while (true) {
+    try {
+      return await save();
+    } catch (err) {
+      if (err.constraint !== 'appointments_token_key') {
+        throw err;
+      }
+    }
+  }
+}
+
 // ---------- Routes ----------
 
 // My appointments, newest date first
 router.get('/', async (req, res) => {
   const result = await db.query(
     `SELECT appointments.id,
+            appointments.doctor_id,
             users.name AS doctor_name,
             doctors.speciality,
             to_char(appointments.queue_date, 'YYYY-MM-DD') AS date,
@@ -98,27 +138,47 @@ router.post('/', async (req, res) => {
     return res.status(404).json({ error: 'This time is not available' });
   }
 
-  while (true) {
-    try {
-      const result = await saveBooking(req.user.id, slot_id);
+  try {
+    const result = await retryToken(() => saveBooking(req.user.id, slot_id));
 
-      if (result.rows.length === 0) {
-        return res.status(404).json({ error: 'This time is not available' });
-      }
-
-      const { id, token, doctor_id } = result.rows[0];
-      queueChanged(doctor_id);
-      return res.status(201).json({ id, token });
-    } catch (err) {
-      if (err.constraint === 'appointments_slot_key') {
-        return res.status(409).json({ error: 'This time is already booked' });
-      }
-      // Another patient got the same token at the same moment, so try again with the next one
-      if (err.constraint !== 'appointments_token_key') {
-        throw err;
-      }
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'This time is not available' });
     }
+
+    const { id, token, doctor_id } = result.rows[0];
+    queueChanged(doctor_id);
+    res.status(201).json({ id, token });
+  } catch (err) {
+    if (err.constraint === 'appointments_slot_key') {
+      return res.status(409).json({ error: 'This time is already booked' });
+    }
+    throw err;
   }
+});
+
+// Move my booking to another time. The old slot becomes free again
+router.post('/:id/reschedule', async (req, res) => {
+  const { id } = req.params;
+  const { slot_id } = req.body || {};
+  let moved;
+
+  try {
+    if (isId(id) && isId(slot_id)) {
+      const result = await retryToken(() => moveBooking(req.user.id, id, slot_id));
+      moved = result.rows[0];
+    }
+  } catch (err) {
+    if (err.constraint === 'appointments_slot_key') {
+      return res.status(409).json({ error: 'This time is already booked' });
+    }
+    throw err;
+  }
+
+  if (!moved) {
+    return res.status(409).json({ error: 'This appointment cannot be moved to this time' });
+  }
+  queueChanged(moved.doctor_id);
+  res.json({ token: moved.token });
 });
 
 // Cancel my booking. The slot becomes free again
