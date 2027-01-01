@@ -5,7 +5,7 @@ function getToday() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kathmandu' })
 }
 
-function MyAppointments({ goToDoctors, onOpenQueue }) {
+function MyAppointments({ goToDoctors, onOpenQueue, onChangeTime }) {
   const [appointments, setAppointments] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -110,6 +110,18 @@ function MyAppointments({ goToDoctors, onOpenQueue }) {
                 onClick={() => onOpenQueue(appointment)}
               >
                 Live queue
+              </button>
+            )}
+
+            {/* The time can be changed as long as the booking can be cancelled */}
+            {appointment.can_cancel && (
+              <button
+                type="button"
+                className="mt-4 mr-3 cursor-pointer rounded-lg border border-teal-700 px-4 py-2 font-semibold text-teal-700 hover:bg-teal-50 disabled:cursor-wait disabled:opacity-60"
+                onClick={() => onChangeTime(appointment)}
+                disabled={cancelling}
+              >
+                Change time
               </button>
             )}
 
