@@ -9,13 +9,13 @@ const router = express.Router();
 router.use(requireRole('patient'));
 
 // The token is the last token of that doctor on that day + 1.
-// Cancelled bookings are counted too, so a token is never used twice
+// used_tokens has cancelled and moved bookings too, so a token is never used twice
 function saveBooking(patientId, slotId) {
   return db.query(
     `INSERT INTO appointments (patient_id, doctor_id, slot_id, queue_date, token)
      SELECT $1, slot.doctor_id, slot.id, slot.date,
             (SELECT coalesce(max(token), 0) + 1
-             FROM appointments
+             FROM used_tokens
              WHERE doctor_id = slot.doctor_id AND queue_date = slot.date)
      FROM (
        SELECT id, doctor_id, (starts_at AT TIME ZONE 'Asia/Kathmandu')::date AS date
@@ -28,27 +28,36 @@ function saveBooking(patientId, slotId) {
 }
 
 // Moves a booking to another free slot of the same doctor.
-// It gets the next token of the new day, like a new booking
+// It gets the next token of the new day, like a new booking.
+// The old token is saved in moved_tokens, so nobody else gets it
 function moveBooking(patientId, appointmentId, slotId) {
   return db.query(
-    `UPDATE appointments
-     SET slot_id = new_slot.id,
-         queue_date = new_slot.date,
-         token = (SELECT coalesce(max(token), 0) + 1
-                  FROM appointments
-                  WHERE doctor_id = new_slot.doctor_id AND queue_date = new_slot.date)
-     FROM slots AS old_slot,
-          (SELECT id, doctor_id, (starts_at AT TIME ZONE 'Asia/Kathmandu')::date AS date
-           FROM slots
-           WHERE id = $3 AND starts_at > now()) AS new_slot
-     WHERE appointments.id = $2
-       AND appointments.patient_id = $1
-       AND appointments.status = 'booked'
-       AND old_slot.id = appointments.slot_id
-       AND old_slot.starts_at > now()
-       AND new_slot.doctor_id = appointments.doctor_id
-       AND new_slot.id <> old_slot.id
-     RETURNING appointments.token, appointments.doctor_id`,
+    `WITH moved AS (
+       UPDATE appointments
+       SET slot_id = new_slot.id,
+           queue_date = new_slot.date,
+           token = (SELECT coalesce(max(token), 0) + 1
+                    FROM used_tokens
+                    WHERE doctor_id = new_slot.doctor_id AND queue_date = new_slot.date)
+       FROM slots AS old_slot,
+            (SELECT id, doctor_id, (starts_at AT TIME ZONE 'Asia/Kathmandu')::date AS date
+             FROM slots
+             WHERE id = $3 AND starts_at > now()) AS new_slot
+       WHERE appointments.id = $2
+         AND appointments.patient_id = $1
+         AND appointments.status = 'booked'
+         AND old_slot.id = appointments.slot_id
+         AND old_slot.starts_at > now()
+         AND new_slot.doctor_id = appointments.doctor_id
+         AND new_slot.id <> old_slot.id
+       -- "old" is the row before the change
+       RETURNING appointments.token, appointments.doctor_id,
+                 old.token AS old_token, old.queue_date AS old_date
+     ), saved AS (
+       INSERT INTO moved_tokens (doctor_id, queue_date, token)
+       SELECT doctor_id, old_date, old_token FROM moved
+     )
+     SELECT token, doctor_id FROM moved`,
     [patientId, appointmentId, slotId],
   );
 }

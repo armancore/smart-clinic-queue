@@ -23,7 +23,7 @@ function saveWalkIn(doctorId, name, phone) {
      INSERT INTO appointments (patient_id, doctor_id, queue_date, token, status, checked_in_at)
      SELECT id, $1, ${TODAY},
             (SELECT coalesce(max(token), 0) + 1
-             FROM appointments
+             FROM used_tokens
              WHERE doctor_id = $1 AND queue_date = ${TODAY}),
             'checked_in', now()
      FROM new_patient
