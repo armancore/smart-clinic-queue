@@ -47,6 +47,7 @@ Tables are defined in `migrations/`. To change them, add a new numbered `.sql` f
 | `POST /api/auth/login` | `email`, `password` | the user |
 | `POST /api/auth/logout` | none | nothing (204) |
 | `GET /api/auth/me` | none | the logged-in user, or 401 |
+| `PATCH /api/auth/me` | `name`, `phone` | the user with the new details. The email and role cannot be changed |
 
 Send bodies as JSON. Errors look like `{"error":"Wrong email or password"}`. Login is kept for 7 days in an HTTP-only `session` cookie, which the browser sends by itself; set `NODE_ENV=production` when deployed so the cookie only travels over HTTPS.
 
