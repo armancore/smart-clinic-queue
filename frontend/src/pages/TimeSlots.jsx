@@ -14,6 +14,7 @@ function TimeSlots({ doctor, appointment, canBook, goBack }) {
   const [booking, setBooking] = useState(false)
   const [bookingMessage, setBookingMessage] = useState('')
   const [bookingError, setBookingError] = useState('')
+  const [bookedId, setBookedId] = useState(null)
 
   // Get the free slots again every time the date changes
   useEffect(() => {
@@ -87,6 +88,8 @@ function TimeSlots({ doctor, appointment, canBook, goBack }) {
       if (res.ok) {
         const text = appointment ? 'Moved to' : 'Booked'
         setBookingMessage(`${text} ${time} on ${date}. Your token number is ${data.token}.`)
+        // A new booking gives its id. A moved booking keeps the old one
+        setBookedId(appointment ? appointment.id : data.id)
       } else {
         setBookingError(data.error)
       }
@@ -131,7 +134,10 @@ function TimeSlots({ doctor, appointment, canBook, goBack }) {
 
       {bookingMessage && (
         <p role="status" className="mb-4 rounded-lg bg-green-100 px-3 py-2 text-green-800">
-          {bookingMessage}
+          {bookingMessage}{' '}
+          <a className="font-medium underline" href={`/api/appointments/${bookedId}/slip`} download>
+            Download slip
+          </a>
         </p>
       )}
 
