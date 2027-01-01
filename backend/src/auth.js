@@ -219,6 +219,24 @@ router.get('/me', requireLogin, (req, res) => {
   res.json(req.user);
 });
 
+// Every user can change their own name and phone, but not their email or role
+router.patch('/me', requireLogin, async (req, res) => {
+  const body = req.body || {};
+
+  const error = checkNameAndPhone(body);
+  if (error) {
+    return res.status(400).json({ error });
+  }
+
+  const result = await db.query(
+    `UPDATE users SET name = $1, phone = $2
+     WHERE id = $3
+     RETURNING id, role, name, phone, email`,
+    [body.name.trim(), body.phone, req.user.id],
+  );
+  res.json(result.rows[0]);
+});
+
 module.exports = {
   router,
   findUser,
