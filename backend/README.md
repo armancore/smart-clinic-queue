@@ -100,10 +100,13 @@ Only a logged-in patient can use these.
 | Endpoint | Body | Returns |
 |---|---|---|
 | `POST /api/appointments` | `slot_id` | the new appointment's `id` and `token` |
-| `GET /api/appointments` | none | my appointments: `id`, `doctor_name`, `speciality`, `date`, `start_time`, `end_time`, `token`, `status`, `can_cancel` |
+| `GET /api/appointments` | none | my appointments: `id`, `doctor_id`, `doctor_name`, `speciality`, `date`, `start_time`, `end_time`, `token`, `status`, `can_cancel` |
+| `POST /api/appointments/:id/reschedule` | `slot_id` | the new `token` |
 | `POST /api/appointments/:id/cancel` | none | nothing (204) |
 
 `slot_id` is the `id` from the free slots list, sent as text like `"15"`. Tokens start at 1 for each doctor each day, in booking order. A booking can be cancelled until the slot starts, and then the slot is free again.
+
+Reschedule moves a booking to another free slot of the same doctor, on any date. It works as long as the booking can be cancelled. The appointment keeps its `id` and gets the next token of the new day.
 
 ## Live queue
 
@@ -117,7 +120,7 @@ Only a logged-in patient can use these.
 
 Any other id gives 404 `Appointment not found`.
 
-After a booking, cancel, walk-in, check-in, no-show, undo, did not come, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
+After a booking, reschedule, cancel, walk-in, check-in, no-show, undo, did not come, call next, start or finish, the server sends the Socket.IO event `queue_changed` with `{"doctor_id":"5"}` to every logged-in page. It has no patient details, so the page must fetch its data again:
 
 ```js
 import { io } from 'socket.io-client'
