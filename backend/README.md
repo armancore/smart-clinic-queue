@@ -106,7 +106,7 @@ Only a logged-in patient can use these.
 
 `slot_id` is the `id` from the free slots list, sent as text like `"15"`. Tokens start at 1 for each doctor each day, in booking order. A booking can be cancelled until the slot starts, and then the slot is free again.
 
-Reschedule moves a booking to another free slot of the same doctor, on any date. It works as long as the booking can be cancelled. The appointment keeps its `id` and gets the next token of the new day.
+Reschedule moves a booking to another free slot of the same doctor, on any date. It works as long as the booking can be cancelled. The appointment keeps its `id` and gets the next token of the new day. Its old token is saved in `moved_tokens`, so nobody else gets it.
 
 ## Live queue
 
