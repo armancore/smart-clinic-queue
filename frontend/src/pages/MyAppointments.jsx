@@ -102,6 +102,18 @@ function MyAppointments({ goToDoctors, onOpenQueue, onChangeTime }) {
             {/* Status comes like no_show, so show it as no show */}
             <p className="text-gray-600">Status: {appointment.status.replace('_', ' ')}</p>
 
+            {/* The server makes the PDF, and the browser downloads it */}
+            {appointment.status !== 'cancelled' && (
+              <a
+                className="mt-2 block w-fit font-medium text-teal-700 underline hover:text-teal-900"
+                href={`/api/appointments/${appointment.id}/slip`}
+                aria-label={`Download slip for token ${appointment.token}, ${appointment.date}`}
+                download
+              >
+                Download slip
+              </a>
+            )}
+
             {/* The queue only moves on the day of the appointment */}
             {appointment.date === getToday() && appointment.status !== 'cancelled' && (
               <button
