@@ -15,7 +15,7 @@ function App() {
   const [user, setUser] = useState(null)
   const [page, setPage] = useState('login')
   const [doctor, setDoctor] = useState(null) // the doctor the user clicked
-  const [appointment, setAppointment] = useState(null) // the appointment for the live queue
+  const [appointment, setAppointment] = useState(null) // for the live queue and changing the time
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
 
@@ -53,6 +53,11 @@ function App() {
   function openQueue(chosenAppointment) {
     setAppointment(chosenAppointment)
     setPage('live-queue')
+  }
+
+  function openChangeTime(chosenAppointment) {
+    setAppointment(chosenAppointment)
+    setPage('change-time')
   }
 
   async function handleLogout() {
@@ -104,7 +109,11 @@ function App() {
           {page === 'desk' && <Desk doctor={doctor} goToDoctors={goToDoctors} />}
           {page === 'my-patients' && <DoctorDay doctor={user} goToDoctors={goToDoctors} />}
           {page === 'my-appointments' && (
-            <MyAppointments goToDoctors={goToDoctors} onOpenQueue={openQueue} />
+            <MyAppointments
+              goToDoctors={goToDoctors}
+              onOpenQueue={openQueue}
+              onChangeTime={openChangeTime}
+            />
           )}
           {page === 'live-queue' && (
             <LiveQueue
@@ -114,7 +123,15 @@ function App() {
           )}
           {page === 'create-slots' && <CreateSlots doctor={doctor} goToDoctors={goToDoctors} />}
           {page === 'time-slots' && (
-            <TimeSlots doctor={doctor} canBook={user.role === 'patient'} goToDoctors={goToDoctors} />
+            <TimeSlots doctor={doctor} canBook={user.role === 'patient'} goBack={goToDoctors} />
+          )}
+          {page === 'change-time' && (
+            <TimeSlots
+              doctor={{ id: appointment.doctor_id, name: appointment.doctor_name }}
+              appointment={appointment}
+              canBook
+              goBack={() => setPage('my-appointments')}
+            />
           )}
 
           {page === 'doctors' && (

@@ -5,7 +5,8 @@ function getToday() {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kathmandu' })
 }
 
-function TimeSlots({ doctor, canBook, goToDoctors }) {
+// With an appointment, this page changes its time. Without one, it books a new appointment
+function TimeSlots({ doctor, appointment, canBook, goBack }) {
   const [date, setDate] = useState(getToday())
   const [slots, setSlots] = useState([])
   const [loading, setLoading] = useState(true)
@@ -61,8 +62,10 @@ function TimeSlots({ doctor, canBook, goToDoctors }) {
 
   async function handleBook(slot) {
     const time = `${slot.start_time} - ${slot.end_time}`
-    const sure = window.confirm(`Book ${time} on ${date} with ${doctor.name}?`)
-    if (!sure) {
+    const question = appointment
+      ? `Move your appointment to ${time} on ${date}? You will get a new token number.`
+      : `Book ${time} on ${date} with ${doctor.name}?`
+    if (!window.confirm(question)) {
       return
     }
 
@@ -71,7 +74,10 @@ function TimeSlots({ doctor, canBook, goToDoctors }) {
     setBooking(true)
 
     try {
-      const res = await fetch('/api/appointments', {
+      const url = appointment
+        ? `/api/appointments/${appointment.id}/reschedule`
+        : '/api/appointments'
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slot_id: slot.id }),
@@ -79,7 +85,8 @@ function TimeSlots({ doctor, canBook, goToDoctors }) {
       const data = await res.json()
 
       if (res.ok) {
-        setBookingMessage(`Booked ${time} on ${date}. Your token number is ${data.token}.`)
+        const text = appointment ? 'Moved to' : 'Booked'
+        setBookingMessage(`${text} ${time} on ${date}. Your token number is ${data.token}.`)
       } else {
         setBookingError(data.error)
       }
@@ -99,14 +106,16 @@ function TimeSlots({ doctor, canBook, goToDoctors }) {
       <button
         type="button"
         className="mb-4 cursor-pointer font-medium text-teal-700 underline hover:text-teal-900"
-        onClick={goToDoctors}
+        onClick={goBack}
       >
-        Back to doctors
+        {appointment ? 'Back to my appointments' : 'Back to doctors'}
       </button>
 
       <h2 className="text-2xl font-bold break-words text-gray-900">{doctor.name}</h2>
       <p className="mb-6 break-words text-gray-600">
-        {doctor.speciality}, Rs. {doctor.fee_npr}
+        {appointment
+          ? `Old time: ${appointment.date}, ${appointment.start_time} to ${appointment.end_time}. Choose a new time.`
+          : `${doctor.speciality}, Rs. ${doctor.fee_npr}`}
       </p>
 
       <label className="mb-1 block text-sm font-medium text-gray-700" htmlFor="date">Choose a date</label>
@@ -155,11 +164,11 @@ function TimeSlots({ doctor, canBook, goToDoctors }) {
                 <button
                   type="button"
                   className="mt-2 w-full cursor-pointer rounded-lg bg-teal-700 px-3 py-1 font-semibold text-white hover:bg-teal-800 disabled:cursor-wait disabled:opacity-60"
-                  aria-label={`Book ${slot.start_time} - ${slot.end_time}`}
+                  aria-label={`${appointment ? 'Move to' : 'Book'} ${slot.start_time} - ${slot.end_time}`}
                   onClick={() => handleBook(slot)}
                   disabled={booking}
                 >
-                  Book
+                  {appointment ? 'Move here' : 'Book'}
                 </button>
               )}
             </li>
